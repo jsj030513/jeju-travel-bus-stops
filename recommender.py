@@ -199,7 +199,7 @@ def _clean(name: str) -> str:
     return name.replace(",", " ").replace("/", " ").strip()
 
 
-KAKAO_ROUTE_MODES = {"traffic", "walk", "bicycle"}
+KAKAO_ROUTE_MODES = {"car", "traffic", "walk", "bicycle"}
 
 
 def kakao_route_url(mode: str, origin: dict, dest: dict) -> str:
@@ -211,7 +211,7 @@ def kakao_route_url(mode: str, origin: dict, dest: dict) -> str:
         o = f"{quote(_clean(origin['name']), safe='')},{origin['lat']},{origin['lng']}"
         d = f"{quote(_clean(dest['name']), safe='')},{dest['lat']},{dest['lng']}"
         return f"https://map.kakao.com/link/by/{mode}/{o}/{d}"
-    return kakao_search_url(dest["name"])
+    return kakao_to_url(dest) if mode == "car" else kakao_search_url(dest["name"])
 
 
 def kakao_transit_url(origin: dict, dest: dict) -> str:

@@ -15,7 +15,7 @@ import live_providers as live
 from recommender import (
     ACTIVITY_LABELS, AMENITY_LABELS, BUS_STOPS_META_PATH, BUS_STOPS_PATH, KST, RADIUS_KM,
     Constraints, TTLCache, bus_stop_provenance, distance_line, fmt_straight_distance,
-    kakao_route_url, kakao_to_url, kakao_transit_url, load_bus_stops, load_data, provenance_rows, rank,
+    kakao_route_url, kakao_transit_url, load_bus_stops, load_data, provenance_rows, rank,
     rank_by_distance, split_by_activity, stop_line,
 )
 
@@ -91,7 +91,7 @@ def start_basic_from_home():
 # ---------------------------------------------------------------- 공통 위젯
 def origin_select(prefix: str):
     ids = list(ORIGINS)
-    return st.selectbox("지금 있는 곳 (붐비는 출발지)", ids, index=None,
+    return st.selectbox("출발지 (목록에서 선택)", ids, index=None,
                         format_func=lambda i: ORIGINS[i]["name"],
                         placeholder="출발지를 고르세요", key=f"{prefix}_origin")
 
@@ -189,7 +189,7 @@ def render_card(label: str, origin: dict, place: dict, minutes: Optional[int], v
             st.link_button("🚌 버스·대중교통 길찾기", kakao_transit_url(origin, place),
                            type="primary", width="stretch")
         elif not by_distance:
-            st.link_button("🧭 카카오맵 길찾기", kakao_to_url(place), type="primary", width="stretch")
+            st.link_button("🧭 카카오맵 길찾기", kakao_route_url("car", origin, place), type="primary", width="stretch")
 
         with st.expander("데이터 출처·시점 자세히"):
             rows = provenance_rows(META, origin, place, minutes or 0, traffic, forecast, alert, visit_day)
