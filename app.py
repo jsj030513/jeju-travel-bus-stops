@@ -88,6 +88,58 @@ def start_basic_from_home():
     go("basic", reset=True)  # 이전 결과·출발지 선택을 지우고 다시 고르게 한다
 
 
+GPS_RADIUS_KM = 15
+
+GPS_BUTTON = st.components.v2.component(
+    "jeju_use_location",
+    html='<button type="button">내 위치 사용</button><span role="status"></span>',
+    css="""
+        button { min-height: 48px; padding: .45rem .9rem; border: 1px solid var(--st-border-color);
+                 border-radius: .5rem; background: var(--st-background-color);
+                 color: var(--st-text-color); cursor: pointer; font: inherit; }
+        button:focus-visible { outline: 2px solid var(--st-primary-color); }
+        span { margin-inline-start: .5rem; }
+    """,
+    js="""
+        export default function({parentElement, setTriggerValue}) {
+            const button = parentElement.querySelector("button");
+            const status = parentElement.querySelector("span");
+            const done = value => {
+                button.disabled = false;
+                status.textContent = "";
+                setTriggerValue("location", value);
+            };
+            button.onclick = () => {
+                if (!navigator.geolocation) {
+                    done({error: "unavailable"});
+                    return;
+                }
+                button.disabled = true;
+                status.textContent = "위치 확인 중";
+                navigator.geolocation.getCurrentPosition(
+                    ({coords}) => done({
+                        lat: Number(coords.latitude.toFixed(5)),
+                        lng: Number(coords.longitude.toFixed(5))
+                    }),
+                    error => done({error: error.code === 1 ? "denied" : "unavailable"}),
+                    {enableHighAccuracy: true, timeout: 10000, maximumAge: 0}
+                );
+            };
+        }
+    """,
+)
+
+
+def gps_origin(payload):
+    if not isinstance(payload, dict):
+        return None
+    lat, lng = payload.get("lat"), payload.get("lng")
+    if not (type(lat) in (int, float) and type(lng) in (int, float)
+            and -90 <= lat <= 90 and -180 <= lng <= 180):
+        return None
+    return {"id": "gps", "name": "내 위치", "lat": lat, "lng": lng}
+
+
 # ---------------------------------------------------------------- 공통 위젯
 def origin_select(prefix: str):
     ids = list(ORIGINS)
@@ -156,7 +208,7 @@ def live_values(origin, place, visit_day, with_traffic: bool = True):
 
 def render_card(label: str, origin: dict, place: dict, minutes: Optional[int], visit_day: date,
                 transport: str = "car", km: Optional[float] = None):
-    by_distance = transport in DISTANCE_MODES
+    by_distance = km is not None
     traffic, forecast, alert = live_values(origin, place, visit_day, with_traffic=not by_distance)
     with st.container(border=True):
         tags = " · ".join(ACTIVITY_LABELS[a] for a in place.get("activities", []))
@@ -167,7 +219,8 @@ def render_card(label: str, origin: dict, place: dict, minutes: Optional[int], v
         if by_distance:
             # 직선거리 바로 아래에 길찾기 버튼. 경로 거리·소요시간으로 환산하지 않는다.
             st.markdown(f"<p class='fact'>📏 {distance_line(km, place)}</p>", unsafe_allow_html=True)
-            st.link_button(ROUTE_BUTTON[transport], kakao_route_url(transport, origin, place),
+            st.link_button(ROUTE_BUTTON.get(transport, "🧭 카카오맵 길찾기"),
+                           kakao_route_url(transport, origin, place),
                            type="primary", width="stretch")
         elif transport == "bus":
             facts.append(f"<span class='muted'>참고: 자동차 약 {minutes}분 (예시)</span>")
@@ -196,7 +249,7 @@ def render_card(label: str, origin: dict, place: dict, minutes: Optional[int], v
             if by_distance:
                 rows = [r for r in rows if r["항목"] not in ("저장 경로(자동차)", "현재 교통")]
                 rows.insert(1, {"항목": "출발지 직선거리", "값": fmt_straight_distance(km).replace("직선 ", ""),
-                                "출처": "출발지·관광지 좌표 사이 직선거리 계산(haversine). 관광지 좌표는 길찾기용 근사값(예시)",
+                                "출처": "출발지와 관광지 근사 좌표 사이의 직선거리",
                                 "시점": "실제 경로 거리·소요시간 아님"})
             if transport == "bus":
                 rows.append(bus_stop_provenance(bus_stops()[1]))
@@ -228,10 +281,19 @@ def page_home():
 def page_basic():
     back_home()
     st.subheader("기본 추천")
+    st.caption("위치를 허용하면 주변 장소를 찾습니다. 길찾기를 누르면 출발 좌표가 카카오맵으로 전달됩니다.")
+    gps = GPS_BUTTON(key="basic_gps", on_location_change=lambda: None).location
     with st.form("basic_form"):
         oid = origin_select("basic")
         visit = st.date_input("방문일", value=date.today(), key="basic_visit")
         ok = st.form_submit_button("추천 받기", type="primary", width="stretch")
+    if gps is not None:
+        point = gps_origin(gps)
+        if point:
+            ss.basic_result = {"gps": point, "visit": visit}
+        else:
+            ss.pop("basic_result", None)
+            st.info("위치를 가져오지 못했어요. 다시 시도하거나 목록에서 출발지를 골라 주세요.")
     if ok:
         if oid is None:
             st.warning("출발지를 골라 주세요.")
@@ -239,6 +301,17 @@ def page_basic():
             ss.basic_result = {"origin": oid, "visit": visit}
     res = ss.get("basic_result")
     if not res:
+        safety_notice()
+        return
+    if "gps" in res:
+        origin = res["gps"]
+        nearby, _ = rank_by_distance(origin, PLACES, Constraints(), GPS_RADIUS_KM)
+        example_banner()
+        st.markdown(f"#### 내 위치에서 가까운 여행지 {min(len(nearby), 5)}곳")
+        if not nearby:
+            st.info(f"직선 {GPS_RADIUS_KM}km 안에 등록된 여행지가 없어요. 목록에서 제주 출발지를 고를 수 있어요.")
+        for i, (place, km) in enumerate(nearby[:5], 1):
+            render_card(f"{i}.", origin, place, None, res["visit"], km=km)
         safety_notice()
         return
     origin = ORIGINS[res["origin"]]
