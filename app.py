@@ -14,7 +14,7 @@ import streamlit as st
 import live_providers as live
 from recommender import (
     ACTIVITY_LABELS, AMENITY_LABELS, BUS_STOPS_META_PATH, BUS_STOPS_PATH, KST, RADIUS_KM,
-    Constraints, TTLCache, bus_stop_provenance, demand_drop_pct, distance_line, fmt_straight_distance,
+    Constraints, TTLCache, bus_stop_provenance, distance_line, fmt_straight_distance,
     kakao_route_url, kakao_to_url, kakao_transit_url, load_bus_stops, load_data, provenance_rows, rank,
     rank_by_distance, split_by_activity, stop_line,
 )
@@ -60,8 +60,7 @@ ROUTE_BUTTON_TEXT = {"walk": "도보 길찾기", "bicycle": "카카오맵에서 
 ROUTE_BUTTON = {"walk": "🚶 " + ROUTE_BUTTON_TEXT["walk"], "bicycle": "🚲 " + ROUTE_BUTTON_TEXT["bicycle"]}
 BIKE_WEB_NOTICE = "모바일 웹에서는 자동차 경로가 열릴 수 있어요. 자전거 경로는 카카오맵 앱이나 PC에서 확인하세요."
 CONDITIONS_CHANGED = "조건이 바뀌었어요. 추천 받기를 눌러 새 결과를 확인하세요."
-STOP_GUIDE = ("가까운 정류장은 좌표 사이의 직선거리로 고른 참고 정보예요. 실제 승하차 정류장이나 도보 거리가 아닐 수 있으니, "
-              "노선·승차 방향·환승·도보 경로는 ‘버스·대중교통 길찾기’(카카오맵)에서 확인하세요.")
+STOP_GUIDE = "정류장까지의 직선거리입니다. 실제 승하차 정류장과 도보 경로는 카카오맵에서 확인하세요."
 
 
 @st.cache_resource
@@ -114,8 +113,7 @@ def back_home():
 
 
 def example_banner():
-    st.info("**예시 데이터** · 장소의 방문 수요·요금·편의시설·이동시간은 기능 시연용으로 직접 만든 값이며, "
-            "실제 혼잡·교통·운영 정보가 아닙니다.", icon="🧪")
+    st.caption("관광지 정보는 예시입니다. 버스 정류장 위치는 공공데이터를 사용합니다.")
 
 
 def safety_notice():
@@ -128,6 +126,9 @@ def safety_notice():
 
 
 def refresh_box(prefix: str, by_distance: bool = False):
+    con = live.connected()
+    if not (con.get("forecast") or con.get("alert") or (not by_distance and con.get("traffic"))):
+        return
     c1, c2 = st.columns([1, 2], vertical_alignment="center")
     if by_distance:
         if c1.button("날씨 다시 조회", key=f"{prefix}_refresh"):
@@ -139,9 +140,6 @@ def refresh_box(prefix: str, by_distance: bool = False):
             ss.refreshed_at = datetime.now(KST)
         note = ("현재 교통, 방문일 예보, 기상특보만 다시 조회합니다. "
                 "추천 순위는 저장 경로와 과거 방문 수요로 정하므로 다시 조회해도 바뀌지 않습니다.")
-    con = live.connected()
-    if not any(con.values()):
-        note += " 지금은 연결된 실시간 API가 없어 조회 결과가 ‘미조회’로 유지됩니다."
     c2.markdown(f"<div class='muted'>{note}</div>", unsafe_allow_html=True)
 
 
@@ -172,28 +170,16 @@ def render_card(label: str, origin: dict, place: dict, minutes: Optional[int], v
             st.link_button(ROUTE_BUTTON[transport], kakao_route_url(transport, origin, place),
                            type="primary", width="stretch")
         elif transport == "bus":
-            facts.append("🚌 버스 소요시간은 이 앱에서 계산하지 않아요 → 아래 길찾기에서 확인")
-            facts.append(f"<span class='muted'>참고: 자동차 약 {minutes}분 (저장 경로·예시 추정, 순위 기준)</span>")
+            facts.append(f"<span class='muted'>참고: 자동차 약 {minutes}분 (예시)</span>")
             facts.append("🚏 " + stop_line("관광지", place, bus_stops()[0]))
         elif traffic:
             facts.append(f"🚗 현재 교통 약 {traffic.value}분 <span class='muted'>(조회 {traffic.fetched_at:%H:%M} KST)</span>")
         else:
-            facts.append(f"🚗 자동차 약 {minutes}분 <span class='muted'>(저장 경로 기준·예시 추정 · 현재 교통 미조회)</span>")
-        drop = demand_drop_pct(origin, place)
-        month = META.get("demand_observed_month")
-        basis = "관측월 " + month if month else "예시 데이터 · 관측월 미확인"
-        if drop is None:
-            facts.append(f"👥 과거 방문 수요 비교 불가 <span class='muted'>({basis})</span>")
-        elif drop >= 0:
-            facts.append(f"👥 과거 방문 수요 약 {drop}% 낮음 <span class='muted'>({basis})</span>")
-        else:
-            facts.append(f"👥 과거 방문 수요 약 {-drop}% 높음 <span class='muted'>({basis})</span>")
-        facts.append(f"🌤️ {visit_day:%m/%d} 방문일 예보: " +
-                     (f"{forecast.value} <span class='muted'>(조회 {forecast.fetched_at:%m/%d %H:%M} KST)</span>"
-                      if forecast else "미조회 <span class='muted'>(API 미연결)</span>"))
-        facts.append("⚠️ 현재 기상특보: " +
-                     (f"{alert.value} <span class='muted'>(조회 {alert.fetched_at:%m/%d %H:%M} KST)</span>"
-                      if alert else "미조회 <span class='muted'>— 출발 전 기상청에서 확인</span>"))
+            facts.append(f"🚗 자동차 약 {minutes}분 <span class='muted'>(예시)</span>")
+        if forecast:
+            facts.append(f"🌤️ {visit_day:%m/%d} 예보: {forecast.value}")
+        if alert:
+            facts.append(f"⚠️ 기상특보: {alert.value}")
         checked = place.get("operating_checked_on")
         facts.append("🕘 운영·요금: " + (f"확인일 {checked}" if checked else "방문 전 확인 필요") +
                      " <span class='muted'>(예시 데이터)</span>")
@@ -282,12 +268,10 @@ def page_custom():
                          format_func=TRANSPORTS.get)
     if transport == "bus":
         st.info("버스를 골라도 **추천 순위는 자동차 저장 경로(예시 추정) 기준**으로 정해집니다. "
-                "버스 소요시간은 각 카드의 ‘버스·대중교통 길찾기’에서 카카오맵으로 확인하세요.", icon="🚌")
+                "버스 경로는 카카오맵에서 확인하세요.", icon="🚌")
     elif transport in DISTANCE_MODES:
         name = TRANSPORT_NAMES[transport]
-        st.info(f"{name}는 출발지와 관광지 사이 **직선거리**로 후보를 찾고 가까운 순으로 보여줘요. "
-                f"실제 경로 거리와 소요시간은 각 카드의 ‘{ROUTE_BUTTON_TEXT[transport]}’에서 확인하세요.",
-                icon="🚶" if transport == "walk" else "🚲")
+        st.caption(f"{name} 추천은 출발지에서 가까운 순으로 표시해요.")
     visit = st.date_input("방문일", value=date.today(), key="custom_visit")
     by_distance = transport in DISTANCE_MODES
     c = constraint_inputs("custom", with_minutes=not by_distance)
@@ -339,9 +323,8 @@ def render_distance_results(origin: dict, res: dict):
     example_banner()
     refresh_box("custom", by_distance=True)
     st.markdown(f"#### {origin['name']} 출발 · {TRANSPORT_NAMES[mode]} · 직선 {radius:g}km 이내 {len(ranked)}곳")
-    st.caption("가까운 순으로 보여줘요. 거리는 장소 좌표 사이 직선거리이며 실제 경로 거리·소요시간이 아니에요. "
-               "실제 경로와 소요시간은 각 카드의 카카오맵 버튼에서 확인하세요."
-               + (f" 좌표가 없는 후보 {no_coords}곳은 거리 기준 추천에서 제외했어요." if no_coords else ""))
+    if no_coords:
+        st.caption(f"좌표가 없는 후보 {no_coords}곳은 제외했어요.")
     if mode == "bicycle" and ranked:
         st.warning(BIKE_WEB_NOTICE, icon="📱")
     if not ranked:
