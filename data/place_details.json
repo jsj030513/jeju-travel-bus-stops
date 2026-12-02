@@ -1,0 +1,86 @@
+{
+  "_meta": {
+    "description": "공식 홈페이지(제주특별자치도 누리집 www.jeju.go.kr)에서 직접 확인한 관광지 연락처·운영 정보. 예시 관광지 데이터(sample_places.json)와 분리해 관리한다.",
+    "checked_on": "2026-12-02",
+    "match_rule": "place id와 이름이 같고, 공식 출처 기준 좌표가 예시 좌표에서 max_km 이내일 때만 앱에 표시한다.",
+    "not_included": "공식 출처에서 확인하지 못한 장소는 넣지 않는다. 전화번호·예약 URL을 추정해 만들지 않는다.",
+    "usage": "주소·전화번호·운영시간·요금 같은 사실 정보만 짧게 옮기고, 공식 누리집의 글·그림은 복제하지 않는다."
+  },
+  "places": {
+    "stonepark": {
+      "name": "제주돌문화공원",
+      "match": {
+        "lat": 33.4485772,
+        "lng": 126.6586322,
+        "max_km": 1.0,
+        "source": "공식 누리집 '오시는길' 페이지의 지도 링크 좌표"
+      },
+      "address": "제주특별자치도 제주시 조천읍 남조로 2023",
+      "hours": "09:00~18:00 (매표 09:00~17:00)",
+      "closed": "매주 월요일(공휴일·대체공휴일이면 다음 첫 비공휴일), 1월 1일, 설날·추석 당일",
+      "fee": "어른 5,000원 · 청소년·군경 3,500원 (개인 기준). 만 12세 이하·만 65세 이상 등 무료",
+      "phone": {"display": "064-710-7732~3", "tel": "0647107732"},
+      "reservation": {
+        "bookable": false,
+        "url": null,
+        "summary": "관람 사전 예약 안내 없음. 온라인 관람권은 공식 누리집에서 안내(이 앱에서는 구매 페이지 연결을 확인하지 못해 링크하지 않음)"
+      },
+      "homepage": "https://www.jeju.go.kr/jejustonepark/index.htm",
+      "naver_place_url": null,
+      "sources": [
+        {"label": "제주돌문화공원 관람안내", "url": "https://www.jeju.go.kr/jejustonepark/intro/guide.htm", "checked_on": "2026-12-02"},
+        {"label": "제주돌문화공원 오시는길", "url": "https://www.jeju.go.kr/jejustonepark/intro/map.htm", "checked_on": "2026-12-02"}
+      ]
+    },
+    "jeojiart": {
+      "name": "제주현대미술관",
+      "match": {
+        "lat": 33.339965,
+        "lng": 126.265837,
+        "max_km": 1.0,
+        "source": "공식 누리집 '오시는길' 페이지의 네이버 지도 길찾기 링크 좌표(장소 ID 12898463)"
+      },
+      "address": "제주특별자치도 제주시 한경면 저지14길 35",
+      "hours": "본관 09:00~18:00 (매표는 종료 30분 전까지)",
+      "closed": "매주 월요일(공휴일·대체공휴일이면 다음 첫 비공휴일), 1월 1일, 설날, 추석",
+      "fee": "어른 2,000원 · 청소년·군인 1,000원 · 어린이 500원 (개인 기준). 6세 이하·65세 이상 등 무료",
+      "phone": {"display": "064-710-7801", "tel": "0647107801"},
+      "reservation": {
+        "bookable": false,
+        "url": null,
+        "summary": "공식 관람안내에 사전 예약 안내 없음"
+      },
+      "homepage": "https://www.jeju.go.kr/jejumuseum/index.htm",
+      "naver_place_url": "https://map.naver.com/p/entry/place/12898463",
+      "sources": [
+        {"label": "제주현대미술관 관람안내", "url": "https://www.jeju.go.kr/jejumuseum/guide/viewing.htm", "checked_on": "2026-12-02"},
+        {"label": "제주현대미술관 오시는길(네이버 지도 장소 링크 포함)", "url": "https://www.jeju.go.kr/jejumuseum/guide/findway.htm", "checked_on": "2026-12-02"}
+      ]
+    },
+    "geomun": {
+      "name": "거문오름",
+      "match": {
+        "lat": 33.45668,
+        "lng": 126.713604,
+        "max_km": 1.0,
+        "source": "공공데이터 '국토교통부_전국 버스정류장 위치정보'의 '제주세계자연유산센터 거문오름' 정류장 좌표(공식 탐방 출발지 인근)"
+      },
+      "address": "제주특별자치도 제주시 조천읍 선교로 569-36 (제주세계자연유산센터에서 탐방 출발)",
+      "hours": "탐방 출발 09:00~14:00 (30분 간격, 1일 11회·회당 50명)",
+      "closed": "매주 화요일(자연휴식의 날), 설날·추석. 기상 악화 시 전면 통제",
+      "fee": "어른 2,000원 · 청소년·군인 1,000원 · 어린이 1,000원 (개인 기준)",
+      "phone": {"display": "064-710-8980~1", "tel": "0647108980"},
+      "reservation": {
+        "bookable": true,
+        "url": "https://www.jeju.go.kr/wnhcenter/black/reserve.htm",
+        "summary": "사전 예약 탐방. 탐방 전 달 1일 09:00부터 탐방 전날 17:00까지 인터넷·전화 예약(당일은 잔여 인원에 한해 현장 접수)"
+      },
+      "homepage": "https://www.jeju.go.kr/wnhcenter/black/visit.htm",
+      "naver_place_url": null,
+      "sources": [
+        {"label": "제주세계자연유산센터 거문오름 탐방안내", "url": "https://www.jeju.go.kr/wnhcenter/black/visit.htm", "checked_on": "2026-12-02"},
+        {"label": "제주세계자연유산센터 거문오름 탐방예약", "url": "https://www.jeju.go.kr/wnhcenter/black/reserve.htm", "checked_on": "2026-12-02"}
+      ]
+    }
+  }
+}
