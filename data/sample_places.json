@@ -1,0 +1,32 @@
+{
+  "_meta": {
+    "dataset": "예시 데이터 (직접 작성)",
+    "note": "장소 이름은 일반에 알려진 지명이고, 좌표는 길찾기 링크를 열기 위한 근사값입니다. 방문 수요 지수, 요금 수준, 편의시설, 반려동물 동반 여부, 활동 분류는 모두 기능 시연을 위해 직접 만든 예시 값이며 실제 혼잡·운영 정보가 아닙니다.",
+    "created": "2026-12-02",
+    "demand_observed_month": null,
+    "demand_source": null
+  },
+  "origins": [
+    {"id": "hamdeok", "name": "함덕해수욕장", "lat": 33.5432, "lng": 126.6695, "demand_index": 100},
+    {"id": "hyeopjae", "name": "협재해수욕장", "lat": 33.3940, "lng": 126.2397, "demand_index": 100},
+    {"id": "seongsan", "name": "성산일출봉", "lat": 33.4581, "lng": 126.9425, "demand_index": 100},
+    {"id": "airport", "name": "제주국제공항", "lat": 33.5070, "lng": 126.4930, "demand_index": null}
+  ],
+  "places": [
+    {"id": "gimnyeong", "name": "김녕해수욕장", "lat": 33.5577, "lng": 126.7590, "activities": ["beach"], "demand_index": 38, "fee_level": 0, "amenities": ["parking", "restroom"], "pets": false, "operating_checked_on": null},
+    {"id": "samyang", "name": "삼양해수욕장", "lat": 33.5257, "lng": 126.5862, "activities": ["beach"], "demand_index": 22, "fee_level": 0, "amenities": ["parking", "restroom"], "pets": true, "operating_checked_on": null},
+    {"id": "pyeongdae", "name": "평대해변", "lat": 33.5340, "lng": 126.8406, "activities": ["beach"], "demand_index": 12, "fee_level": 0, "amenities": ["parking"], "pets": true, "operating_checked_on": null},
+    {"id": "hado", "name": "하도해변", "lat": 33.5137, "lng": 126.8977, "activities": ["beach"], "demand_index": 9, "fee_level": 0, "amenities": ["restroom"], "pets": true, "operating_checked_on": null},
+    {"id": "bijarim", "name": "비자림", "lat": 33.4900, "lng": 126.8100, "activities": ["forest_trail"], "demand_index": 30, "fee_level": 1, "amenities": ["parking", "restroom", "wheelchair"], "pets": false, "operating_checked_on": null},
+    {"id": "darangshi", "name": "다랑쉬오름", "lat": 33.4776, "lng": 126.8216, "activities": ["forest_trail"], "demand_index": 8, "fee_level": 0, "amenities": ["parking"], "pets": true, "operating_checked_on": null},
+    {"id": "geomun", "name": "거문오름", "lat": 33.4545, "lng": 126.7178, "activities": ["forest_trail"], "demand_index": 14, "fee_level": 1, "amenities": ["parking", "restroom"], "pets": false, "operating_checked_on": null},
+    {"id": "stonepark", "name": "제주돌문화공원", "lat": 33.4446, "lng": 126.6634, "activities": ["museum_theme"], "demand_index": 11, "fee_level": 1, "amenities": ["parking", "restroom", "wheelchair"], "pets": false, "operating_checked_on": null},
+    {"id": "geumneung", "name": "금능해수욕장", "lat": 33.3900, "lng": 126.2350, "activities": ["beach"], "demand_index": 40, "fee_level": 0, "amenities": ["parking", "restroom"], "pets": false, "operating_checked_on": null},
+    {"id": "panpo", "name": "판포포구", "lat": 33.3660, "lng": 126.2040, "activities": ["water_sports", "beach"], "demand_index": 25, "fee_level": 0, "amenities": ["parking"], "pets": true, "operating_checked_on": null},
+    {"id": "jeojioreum", "name": "저지오름", "lat": 33.3380, "lng": 126.2580, "activities": ["forest_trail"], "demand_index": 7, "fee_level": 0, "amenities": ["parking", "restroom"], "pets": true, "operating_checked_on": null},
+    {"id": "jeojiart", "name": "제주현대미술관", "lat": 33.3370, "lng": 126.2690, "activities": ["museum_theme"], "demand_index": 10, "fee_level": 1, "amenities": ["parking", "restroom", "wheelchair"], "pets": false, "operating_checked_on": null},
+    {"id": "sinyang", "name": "신양섭지해수욕장", "lat": 33.4380, "lng": 126.9190, "activities": ["beach", "water_sports"], "demand_index": 20, "fee_level": 0, "amenities": ["parking", "restroom"], "pets": false, "operating_checked_on": null},
+    {"id": "keuneong", "name": "큰엉해안경승지", "lat": 33.2810, "lng": 126.7090, "activities": ["forest_trail"], "demand_index": 18, "fee_level": 0, "amenities": ["parking"], "pets": true, "operating_checked_on": null},
+    {"id": "nocoord", "name": "종달리 해안도로", "lat": null, "lng": null, "activities": ["forest_trail"], "demand_index": 6, "fee_level": 0, "amenities": [], "pets": true, "operating_checked_on": null, "stored_car_minutes": {"seongsan": 15, "hamdeok": 38}}
+  ]
+}

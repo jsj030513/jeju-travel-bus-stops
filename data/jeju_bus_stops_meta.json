@@ -1,0 +1,17 @@
+{
+  "dataset": "국토교통부_전국 버스정류장 위치정보",
+  "file_name": "국토교통부_전국 버스정류장 위치정보_20261109",
+  "provider": "국토교통부",
+  "source_url": "https://www.data.go.kr/data/15067528/fileData.do",
+  "portal": "공공데이터포털",
+  "license": "이용허락범위 제한 없음",
+  "license_checked_on": "2026-12-02",
+  "registered_on": "2026-11-01",
+  "modified_on": "2026-11-09",
+  "collected_on": "2026-11-09",
+  "downloaded_on": "2026-12-02",
+  "filter": "도시명 = 제주특별자치도 (관리도시명 제주BIS)",
+  "fields_used": ["정류장번호", "정류장명", "위도", "경도", "정보수집일"],
+  "row_count": 4352,
+  "note": "지자체 BIS에서 특정일에 수집한 위치정보이며, 수집일 이후 변동은 반영되지 않습니다."
+}
