@@ -153,19 +153,70 @@ def split_by_activity(origin: dict, places: list, c: Constraints, activity: str,
     return matched, others
 
 
+# ---------------------------------------------------------------- 도보·자전거: 직선거리 기준
+# 반경(km): 기본값과 사용자가 조절할 수 있는 범위
+RADIUS_KM = {
+    "walk": {"default": 2.0, "min": 0.5, "max": 10.0, "step": 0.5},
+    "bicycle": {"default": 8.0, "min": 1.0, "max": 30.0, "step": 1.0},
+}
+
+
+def straight_km(origin: dict, place: dict) -> Optional[float]:
+    if not (has_coords(origin) and has_coords(place)):
+        return None
+    return haversine_km(origin["lat"], origin["lng"], place["lat"], place["lng"])
+
+
+def rank_by_distance(origin: dict, places: list, c: Constraints,
+                     radius_km: float) -> tuple[list, int]:
+    """반경 안 후보를 가까운 순으로 (place, km) 목록으로 반환.
+    필수 조건(c)은 적용하고, 자동차 시간 제한은 쓰지 않는다.
+    두 번째 값은 좌표가 없어 제외한 후보 수(필수 조건 통과 기준)."""
+    out, no_coords = [], 0
+    for p in places:
+        if p["id"] == origin["id"] or p["name"] == origin["name"]:
+            continue
+        if not meets_constraints(p, c):
+            continue
+        km = straight_km(origin, p)
+        if km is None:
+            no_coords += 1
+            continue
+        if km <= radius_km:
+            out.append((p, km))
+    out.sort(key=lambda pk: (pk[1], pk[0]["name"]))
+    return out, no_coords
+
+
+def distance_line(km: float, place: dict) -> str:
+    """'출발지에서 직선 약 1.2km · 장소 좌표 기준'. 경로 거리나 소요시간으로 환산하지 않는다."""
+    return f"출발지에서 {fmt_straight_distance(km)} · {coord_basis_label(place)}"
+
+
 # ---------------------------------------------------------------- 길찾기 링크
 def _clean(name: str) -> str:
     # 링크 구분자(쉼표·슬래시)가 이름에 섞이지 않게 정리
     return name.replace(",", " ").replace("/", " ").strip()
 
 
-def kakao_transit_url(origin: dict, dest: dict) -> str:
-    """카카오맵 대중교통 길찾기. 좌표가 없으면 장소 검색 링크로 대체."""
+KAKAO_ROUTE_MODES = {"traffic", "walk", "bicycle"}
+
+
+def kakao_route_url(mode: str, origin: dict, dest: dict) -> str:
+    """카카오맵 길찾기 `/link/by/{이동수단}/이름,위도,경도/이름,위도,경도`.
+    좌표가 없으면 장소 검색 링크로 대체한다. 장소명은 URL 인코딩한다."""
+    if mode not in KAKAO_ROUTE_MODES:
+        raise ValueError(mode)
     if has_coords(origin) and has_coords(dest):
         o = f"{quote(_clean(origin['name']), safe='')},{origin['lat']},{origin['lng']}"
         d = f"{quote(_clean(dest['name']), safe='')},{dest['lat']},{dest['lng']}"
-        return f"https://map.kakao.com/link/by/traffic/{o}/{d}"
+        return f"https://map.kakao.com/link/by/{mode}/{o}/{d}"
     return kakao_search_url(dest["name"])
+
+
+def kakao_transit_url(origin: dict, dest: dict) -> str:
+    """카카오맵 대중교통 길찾기."""
+    return kakao_route_url("traffic", origin, dest)
 
 
 def kakao_to_url(dest: dict) -> str:

@@ -7,14 +7,16 @@ from __future__ import annotations
 import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Optional
 
 import streamlit as st
 
 import live_providers as live
 from recommender import (
-    ACTIVITY_LABELS, AMENITY_LABELS, BUS_STOPS_META_PATH, BUS_STOPS_PATH, KST, Constraints,
-    TTLCache, bus_stop_provenance, demand_drop_pct, kakao_to_url, kakao_transit_url, load_bus_stops,
-    load_data, provenance_rows, rank, split_by_activity, stop_line,
+    ACTIVITY_LABELS, AMENITY_LABELS, BUS_STOPS_META_PATH, BUS_STOPS_PATH, KST, RADIUS_KM,
+    Constraints, TTLCache, bus_stop_provenance, demand_drop_pct, distance_line, fmt_straight_distance,
+    kakao_route_url, kakao_to_url, kakao_transit_url, load_bus_stops, load_data, provenance_rows, rank,
+    rank_by_distance, split_by_activity, stop_line,
 )
 
 APP_NAME = "한적한 제주 길잡이"
@@ -51,6 +53,13 @@ META = DATA["_meta"]
 ORIGINS = {o["id"]: o for o in DATA["origins"]}
 PLACES = DATA["places"]
 MODES = {"basic": "기본 추천", "custom": "맞춤 추천", "activity": "활동 추천"}
+TRANSPORTS = {"car": "🚗 자동차", "bus": "🚌 버스", "walk": "🚶 도보", "bicycle": "🚲 자전거"}
+TRANSPORT_NAMES = {"car": "자동차", "bus": "버스", "walk": "도보", "bicycle": "자전거"}
+DISTANCE_MODES = ("walk", "bicycle")
+ROUTE_BUTTON_TEXT = {"walk": "도보 길찾기", "bicycle": "카카오맵에서 자전거 경로 확인"}
+ROUTE_BUTTON = {"walk": "🚶 " + ROUTE_BUTTON_TEXT["walk"], "bicycle": "🚲 " + ROUTE_BUTTON_TEXT["bicycle"]}
+BIKE_WEB_NOTICE = "모바일 웹에서는 자동차 경로가 열릴 수 있어요. 자전거 경로는 카카오맵 앱이나 PC에서 확인하세요."
+CONDITIONS_CHANGED = "조건이 바뀌었어요. 추천 받기를 눌러 새 결과를 확인하세요."
 STOP_GUIDE = ("가까운 정류장은 좌표 사이의 직선거리로 고른 참고 정보예요. 실제 승하차 정류장이나 도보 거리가 아닐 수 있으니, "
               "노선·승차 방향·환승·도보 경로는 ‘버스·대중교통 길찾기’(카카오맵)에서 확인하세요.")
 
@@ -118,39 +127,51 @@ def safety_notice():
             "- 운전 중에는 휴대폰을 조작하지 말고, 길찾기는 출발 전에 열어 두세요.")
 
 
-def refresh_box(prefix: str):
+def refresh_box(prefix: str, by_distance: bool = False):
     c1, c2 = st.columns([1, 2], vertical_alignment="center")
-    if c1.button("교통·날씨 다시 조회", key=f"{prefix}_refresh"):
-        ss.refreshed_at = datetime.now(KST)
+    if by_distance:
+        if c1.button("날씨 다시 조회", key=f"{prefix}_refresh"):
+            ss.refreshed_at = datetime.now(KST)
+        note = ("방문일 예보와 기상특보만 다시 조회합니다. "
+                "후보 순서는 출발지와의 직선거리로 정하므로 다시 조회해도 바뀌지 않습니다.")
+    else:
+        if c1.button("교통·날씨 다시 조회", key=f"{prefix}_refresh"):
+            ss.refreshed_at = datetime.now(KST)
+        note = ("현재 교통, 방문일 예보, 기상특보만 다시 조회합니다. "
+                "추천 순위는 저장 경로와 과거 방문 수요로 정하므로 다시 조회해도 바뀌지 않습니다.")
     con = live.connected()
-    note = ("현재 교통, 방문일 예보, 기상특보만 다시 조회합니다. "
-            "추천 순위는 저장 경로와 과거 방문 수요로 정하므로 다시 조회해도 바뀌지 않습니다.")
     if not any(con.values()):
         note += " 지금은 연결된 실시간 API가 없어 조회 결과가 ‘미조회’로 유지됩니다."
     c2.markdown(f"<div class='muted'>{note}</div>", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- 카드
-def live_values(origin, place, visit_day):
+def live_values(origin, place, visit_day, with_traffic: bool = True):
     cache: TTLCache = ss.live_cache
     traffic = cache.get_or_fetch(("traffic", origin["id"], place["id"]),
-                                 lambda: live.fetch_traffic_minutes(origin, place))
+                                 lambda: live.fetch_traffic_minutes(origin, place)) if with_traffic else None
     forecast = cache.get_or_fetch(("forecast", place["id"], visit_day.isoformat()),
                                   lambda: live.fetch_forecast(place, visit_day))
     alert = cache.get_or_fetch(("alert",), live.fetch_weather_alert)
     return traffic, forecast, alert
 
 
-def render_card(label: str, origin: dict, place: dict, minutes: int, visit_day: date,
-                transport: str = "car"):
-    traffic, forecast, alert = live_values(origin, place, visit_day)
+def render_card(label: str, origin: dict, place: dict, minutes: Optional[int], visit_day: date,
+                transport: str = "car", km: Optional[float] = None):
+    by_distance = transport in DISTANCE_MODES
+    traffic, forecast, alert = live_values(origin, place, visit_day, with_traffic=not by_distance)
     with st.container(border=True):
         tags = " · ".join(ACTIVITY_LABELS[a] for a in place.get("activities", []))
         st.markdown(f"**{label} {place['name']}**  \n<span class='muted'>{tags}</span>",
                     unsafe_allow_html=True)
 
         facts = []
-        if transport == "bus":
+        if by_distance:
+            # 직선거리 바로 아래에 길찾기 버튼. 경로 거리·소요시간으로 환산하지 않는다.
+            st.markdown(f"<p class='fact'>📏 {distance_line(km, place)}</p>", unsafe_allow_html=True)
+            st.link_button(ROUTE_BUTTON[transport], kakao_route_url(transport, origin, place),
+                           type="primary", width="stretch")
+        elif transport == "bus":
             facts.append("🚌 버스 소요시간은 이 앱에서 계산하지 않아요 → 아래 길찾기에서 확인")
             facts.append(f"<span class='muted'>참고: 자동차 약 {minutes}분 (저장 경로·예시 추정, 순위 기준)</span>")
             facts.append("🚏 " + stop_line("관광지", place, bus_stops()[0]))
@@ -181,11 +202,16 @@ def render_card(label: str, origin: dict, place: dict, minutes: int, visit_day: 
         if transport == "bus":
             st.link_button("🚌 버스·대중교통 길찾기", kakao_transit_url(origin, place),
                            type="primary", width="stretch")
-        else:
+        elif not by_distance:
             st.link_button("🧭 카카오맵 길찾기", kakao_to_url(place), type="primary", width="stretch")
 
         with st.expander("데이터 출처·시점 자세히"):
-            rows = provenance_rows(META, origin, place, minutes, traffic, forecast, alert, visit_day)
+            rows = provenance_rows(META, origin, place, minutes or 0, traffic, forecast, alert, visit_day)
+            if by_distance:
+                rows = [r for r in rows if r["항목"] not in ("저장 경로(자동차)", "현재 교통")]
+                rows.insert(1, {"항목": "출발지 직선거리", "값": fmt_straight_distance(km).replace("직선 ", ""),
+                                "출처": "출발지·관광지 좌표 사이 직선거리 계산(haversine). 관광지 좌표는 길찾기용 근사값(예시)",
+                                "시점": "실제 경로 거리·소요시간 아님"})
             if transport == "bus":
                 rows.append(bus_stop_provenance(bus_stops()[1]))
             st.markdown("\n".join(
@@ -241,27 +267,56 @@ def page_basic():
     safety_notice()
 
 
+def custom_conditions(oid, transport, visit, c: Constraints, radius) -> tuple:
+    """추천에 쓰는 조건 묶음. 마지막 추천 때와 다르면 이전 결과를 숨긴다."""
+    limit = ("radius_km", radius) if transport in DISTANCE_MODES else ("car_minutes", c.max_car_minutes)
+    return (oid, transport, visit.isoformat() if visit else None, c.max_fee_level,
+            tuple(sorted(c.amenities)), bool(c.pets), limit)
+
+
 def page_custom():
     back_home()
     st.subheader("맞춤 추천")
     oid = origin_select("custom")
-    transport = st.radio("이동 수단", ["car", "bus"], horizontal=True, key="custom_transport",
-                         format_func={"car": "🚗 자동차", "bus": "🚌 버스"}.get)
+    transport = st.radio("이동 수단", list(TRANSPORTS), horizontal=True, key="custom_transport",
+                         format_func=TRANSPORTS.get)
     if transport == "bus":
         st.info("버스를 골라도 **추천 순위는 자동차 저장 경로(예시 추정) 기준**으로 정해집니다. "
                 "버스 소요시간은 각 카드의 ‘버스·대중교통 길찾기’에서 카카오맵으로 확인하세요.", icon="🚌")
+    elif transport in DISTANCE_MODES:
+        name = TRANSPORT_NAMES[transport]
+        st.info(f"{name}는 출발지와 관광지 사이 **직선거리**로 후보를 찾고 가까운 순으로 보여줘요. "
+                f"실제 경로 거리와 소요시간은 각 카드의 ‘{ROUTE_BUTTON_TEXT[transport]}’에서 확인하세요.",
+                icon="🚶" if transport == "walk" else "🚲")
     visit = st.date_input("방문일", value=date.today(), key="custom_visit")
-    c = constraint_inputs("custom")
+    by_distance = transport in DISTANCE_MODES
+    c = constraint_inputs("custom", with_minutes=not by_distance)
+    radius = None
+    if by_distance:
+        r = RADIUS_KM[transport]
+        radius = st.slider(f"최대 직선거리 ({TRANSPORT_NAMES[transport]}, km)", r["min"], r["max"],
+                           r["default"], r["step"], format="%.1f km", key=f"custom_radius_{transport}")
+    current = custom_conditions(oid, transport, visit, c, radius)
     if st.button("추천 받기", type="primary", width="stretch", key="custom_submit"):
         if oid is None:
             st.warning("출발지를 골라 주세요.")
         else:
-            ss.custom_result = {"origin": oid, "visit": visit, "c": c, "transport": transport}
+            ss.custom_result = {"origin": oid, "visit": visit, "c": c, "transport": transport,
+                                "radius": radius, "conditions": current}
     res = ss.get("custom_result")
     if not res:
         safety_notice()
         return
+    if res.get("conditions") != current:
+        # 입력값은 그대로 두고, 이전 조건으로 계산한 결과는 숨긴다.
+        st.info(CONDITIONS_CHANGED, icon="🔄")
+        safety_notice()
+        return
     origin = ORIGINS[res["origin"]]
+    if res["transport"] in DISTANCE_MODES:
+        render_distance_results(origin, res)
+        safety_notice()
+        return
     ranked = rank(origin, PLACES, res["c"])[:6]
     example_banner()
     refresh_box("custom")
@@ -276,6 +331,24 @@ def page_custom():
     for i, (p, m) in enumerate(ranked, 1):
         render_card(f"{i}.", origin, p, m, res["visit"], transport=res["transport"])
     safety_notice()
+
+
+def render_distance_results(origin: dict, res: dict):
+    mode, radius = res["transport"], res["radius"]
+    ranked, no_coords = rank_by_distance(origin, PLACES, res["c"], radius)
+    example_banner()
+    refresh_box("custom", by_distance=True)
+    st.markdown(f"#### {origin['name']} 출발 · {TRANSPORT_NAMES[mode]} · 직선 {radius:g}km 이내 {len(ranked)}곳")
+    st.caption("가까운 순으로 보여줘요. 거리는 장소 좌표 사이 직선거리이며 실제 경로 거리·소요시간이 아니에요. "
+               "실제 경로와 소요시간은 각 카드의 카카오맵 버튼에서 확인하세요."
+               + (f" 좌표가 없는 후보 {no_coords}곳은 거리 기준 추천에서 제외했어요." if no_coords else ""))
+    if mode == "bicycle" and ranked:
+        st.warning(BIKE_WEB_NOTICE, icon="📱")
+    if not ranked:
+        st.warning(f"직선 {radius:g}km 안에 조건에 맞는 후보가 없어요. "
+                   "위에서 ‘최대 직선거리’를 늘리거나 필수 조건(예산·편의시설·반려동물)을 줄인 뒤 다시 추천 받아 보세요.")
+    for i, (p, km) in enumerate(ranked, 1):
+        render_card(f"{i}.", origin, p, None, res["visit"], transport=mode, km=km)
 
 
 def change_activity():
